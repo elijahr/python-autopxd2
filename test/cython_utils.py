@@ -370,10 +370,13 @@ def validate_cython_compiles(
         # the toolchain that produced the IR.
         compiler = "clang++" if cplus else "clang"
         # -fPIC is meaningless on Windows and MSVC-target clang rejects it.
-        pic_flags: list[str] = []
+        # MSVC STL headers (e.g. VS 2026 / MSVC 14.52 on windows-latest) emit
+        # STL1000 when compiled with an older preinstalled Clang unless
+        # _ALLOW_COMPILER_AND_STL_VERSION_MISMATCH is defined.
+        platform_flags: list[str] = ["-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"] if cplus else []
     else:
         compiler = "c++" if cplus else "cc"
-        pic_flags = ["-fPIC"]
+        platform_flags = ["-fPIC"]
     c_ext = ".cpp" if cplus else ".c"
     c_file = tmp_path / f"test{c_ext}"
 
@@ -387,7 +390,7 @@ def validate_cython_compiles(
                 "-o",
                 str(tmp_path / "test.o"),
             ]
-            + pic_flags
+            + platform_flags
             + extra_include_flags
             + pkg_cflags
             + python_cflags
@@ -414,7 +417,7 @@ def validate_cython_compiles(
                 compiler,
             ]
             + linker_flags
-            + pic_flags
+            + platform_flags
             + [
                 str(c_file),
                 "-o",
